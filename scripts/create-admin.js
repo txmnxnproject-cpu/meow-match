@@ -13,6 +13,8 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || passwor
   if (existing) {
     existing.role = 'admin';
     existing.passwordHash = await hashPassword(password);
+    store.sessions = store.sessions.filter((session) => session.userId !== existing.id);
+    store.passwordResetTokens = store.passwordResetTokens.filter((token) => token.userId !== existing.id);
   } else {
     store.users.push({
       id: randomUUID(),

@@ -11,9 +11,9 @@ const topics = [
 
 const faqs = [
   ['วิธีค้นหาสัตว์เลี้ยงทำอย่างไร', 'ไปที่หน้าค้นหาแมว แล้วใช้คำค้นหาหรือตัวกรองอายุ เพศ นิสัย และพื้นที่เพื่อเลือกดูน้องที่สนใจ'],
-  ['วิธีลงประกาศหาบ้านทำอย่างไร', 'ขณะนี้ผู้ดูแลเป็นผู้เพิ่มประกาศ โปรดติดต่อทีมงานพร้อมข้อมูลและรูปภาพสัตว์เลี้ยงเพื่อให้ช่วยตรวจสอบ'],
+  ['วิธีลงประกาศหาบ้านทำอย่างไร', 'ขณะนี้ผู้ดูแลเป็นผู้เพิ่มประกาศ สามารถส่งรายละเอียดผ่านแบบฟอร์มติดต่อเพื่อให้ผู้ดูแลตรวจสอบ'],
   ['วิธีส่งคำขอรับเลี้ยงทำอย่างไร', 'สมัครสมาชิก เข้าดูรายละเอียดแมวที่สนใจ จากนั้นกรอกแบบฟอร์มคำขอและรอผู้ประกาศติดต่อกลับ'],
-  ['หากพบปัญหาการใช้งานต้องทำอย่างไร', 'ส่งรายละเอียดปัญหาผ่านแบบฟอร์มนี้ พร้อมอีเมลที่ติดต่อได้ ทีมงานจะตรวจสอบและติดต่อกลับ'],
+  ['หากพบปัญหาการใช้งานต้องทำอย่างไร', 'ส่งรายละเอียดปัญหาผ่านแบบฟอร์มนี้ ข้อความจะปรากฏในกล่องข้อความของผู้ดูแลในเว็บไซต์'],
 ];
 
 export default function ContactPage({ setPage }) {
@@ -57,23 +57,23 @@ export default function ContactPage({ setPage }) {
     <main className="pageShell contactPage">
       <header className="contactHero">
         <span aria-hidden="true">💌</span>
-        <div><span className="eyebrow">ทีม Meow Match พร้อมช่วยเหลือ</span><h1>ติดต่อเรา</h1>
-          <p>มีคำถาม แจ้งปัญหา หรืออยากขอความช่วยเหลือเรื่องการหาบ้านและรับเลี้ยง ส่งข้อความถึงเราได้เลยค่ะ</p>
+        <div><span className="eyebrow">ช่องทางติดต่อและส่งข้อความ</span><h1>ติดต่อเรา</h1>
+          <p>เลือกช่องทางที่ตั้งค่าไว้ หรือติดต่อผู้ดูแลผ่านแบบฟอร์มด้านล่าง</p>
         </div>
       </header>
 
       <section className="contactChannels">
         <article><span aria-hidden="true">✉</span><h2>อีเมล</h2>{config?.contactEmail ? <a href={`mailto:${config.contactEmail}`}>{config.contactEmail}</a> : <p>ยังไม่ได้ตั้งค่าช่องทางนี้</p>}</article>
         <article><span aria-hidden="true">☎</span><h2>โทรศัพท์</h2>{config?.contactPhone ? <a href={`tel:${config.contactPhone}`}>{config.contactPhone}</a> : <p>ยังไม่ได้ตั้งค่าช่องทางนี้</p>}</article>
-        <article className="socialChannel"><span aria-hidden="true">♡</span><h2>ติดตามข่าวสาร</h2><div>{channels.map((channel) => channel.url
-          ? <a key={channel.label} href={channel.url} target="_blank" rel="noreferrer" aria-label={`ติดตามทาง ${channel.label}`}>{channel.symbol} {channel.label}</a>
-          : <span className="unconfiguredSocial" key={channel.label}>{channel.symbol} {channel.label}</span>)}</div></article>
+        <article className="socialChannel"><span aria-hidden="true">♡</span><h2>โซเชียลมีเดีย</h2><div>{channels.filter((channel) => channel.url)
+          .map((channel) => <a key={channel.label} href={channel.url} target="_blank" rel="noreferrer" aria-label={`ติดตามทาง ${channel.label}`}>{channel.symbol} {channel.label}</a>)}
+          {!channels.some((channel) => channel.url) && <p>ยังไม่ได้ตั้งค่าลิงก์ Facebook หรือ LINE</p>}</div></article>
       </section>
 
       <div className="contactLayout">
         <section className="contactFormCard">
           <h2>ส่งข้อความถึงทีมงาน</h2>
-          <p>ข้อความจะถูกส่งให้ผู้ดูแลตรวจสอบและใช้ติดต่อกลับตามข้อมูลที่คุณให้ไว้</p>
+          <p>ข้อความจะถูกบันทึกในกล่องข้อความของผู้ดูแลในเว็บไซต์ กรุณากรอกอีเมลที่ติดต่อได้หากต้องการให้ตอบกลับ</p>
           <form onSubmit={submit}>
             <div className="formGrid">
               <label>ชื่อผู้ติดต่อ<input required minLength={2} maxLength={80} autoComplete="name" value={form.name} onChange={(event) => update('name', event.target.value)} /></label>

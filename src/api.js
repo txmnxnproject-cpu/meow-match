@@ -9,7 +9,9 @@ async function request(path, options = {}) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(data?.error || 'เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองอีกครั้ง');
+    const error = new Error(data?.error || 'เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองอีกครั้ง');
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -37,12 +39,34 @@ export function authenticate(action, credentials) {
   });
 }
 
+export function requestPasswordReset(email) {
+  return request('/api/auth/password-reset', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function completePasswordReset(token, password) {
+  return request('/api/auth/password-reset/complete', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
+  });
+}
+
 export function logout() {
   return request('/api/auth/logout', { method: 'POST' });
 }
 
 export function updateProfile(profile) {
   return request('/api/auth/me', { method: 'PATCH', body: JSON.stringify(profile) });
+}
+
+export function uploadProfileAvatar(image) {
+  return request('/api/auth/avatar', { method: 'POST', body: JSON.stringify({ image }) });
+}
+
+export function removeProfileAvatar() {
+  return request('/api/auth/avatar', { method: 'DELETE' });
 }
 
 export function getFavorites() {
@@ -73,6 +97,44 @@ export function getAdoptions() {
 
 export function getAdminUsers() {
   return request('/api/admin/users');
+}
+
+export function getAdminStats() {
+  return request('/api/admin/stats');
+}
+
+export function getAdminIntakes() {
+  return request('/api/admin/intakes');
+}
+
+export function createAdminIntake(intake) {
+  return request('/api/admin/intakes', { method: 'POST', body: JSON.stringify(intake) });
+}
+
+export function getAdminCatUpdates() {
+  return request('/api/admin/cat-updates');
+}
+
+export function updateAdminCatUpdate(id, status) {
+  return request(`/api/admin/cat-updates/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function getCatUpdates(catId) {
+  return request(`/api/cats/${encodeURIComponent(catId)}/updates`);
+}
+
+export function submitCatUpdate(requestId, content) {
+  return request(`/api/adoptions/${encodeURIComponent(requestId)}/updates`, {
+    method: 'POST',
+    body: JSON.stringify({ content }),
+  });
+}
+
+export function getAdoptionUpdates(requestId) {
+  return request(`/api/adoptions/${encodeURIComponent(requestId)}/updates`);
 }
 
 export function getAdminSettings() {

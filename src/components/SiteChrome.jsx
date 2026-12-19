@@ -12,6 +12,7 @@ export function Header({ page, setPage, user, onLogout }) {
             <button key={key} className={page === key ? 'active' : ''} onClick={() => setPage(key)}>{label}</button>
           ))}
         </nav>
+        {user?.role === 'admin' && <button className="adminQuickLink" onClick={() => setPage('admin')}>แผงแอดมิน</button>}
         <div className="navActions">
           {user ? (
             <>

@@ -1,6 +1,8 @@
 import express from 'express';
-import { randomUUID } from 'node:crypto';
+import nodemailer from 'nodemailer';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -18,9 +20,10 @@ const port = Number(process.env.PORT || 3001);
 const projectDirectory = path.dirname(fileURLToPath(import.meta.url));
 const sessionDurationMs = 7 * 24 * 60 * 60 * 1000;
 const sessionCookie = 'meow_match_session';
-const loginAttempts = new Map();
+const profileImageDirectory = path.resolve(process.env.DATA_DIR || path.join(projectDirectory, 'data'), 'profile-images');
 const allowedCatStatuses = ['รอหาบ้าน', 'กำลังพิจารณา', 'รับเลี้ยงแล้ว'];
 const allowedAdoptionStatuses = ['รอตรวจสอบ', 'อนุมัติ', 'ปฏิเสธ'];
+const allowedUpdateStatuses = ['รอตรวจสอบ', 'เผยแพร่', 'ปฏิเสธ'];
 const contactTopics = ['สอบถามเกี่ยวกับการรับเลี้ยง', 'สอบถามเกี่ยวกับการประกาศหาบ้าน', 'แจ้งปัญหาการใช้งานเว็บไซต์', 'แจ้งข้อมูลไม่ถูกต้อง', 'อื่น ๆ'];
 const contactStatuses = ['ใหม่', 'กำลังดำเนินการ', 'เสร็จแล้ว'];
 const editableCatFields = [
@@ -29,17 +32,18 @@ const editableCatFields = [
 ];
 
 function rateLimit({ limit, windowMs }) {
+  const attempts = new Map();
   return (req, res, next) => {
     const now = Date.now();
-    if (loginAttempts.size > 1000) {
-      for (const [ip, attempt] of loginAttempts) {
-        if (now >= attempt.resetAt) loginAttempts.delete(ip);
+    if (attempts.size > 1000) {
+      for (const [ip, attempt] of attempts) {
+        if (now >= attempt.resetAt) attempts.delete(ip);
       }
     }
     const key = req.ip || req.socket.remoteAddress || 'unknown';
-    const entry = loginAttempts.get(key);
+    const entry = attempts.get(key);
     if (!entry || now >= entry.resetAt) {
-      loginAttempts.set(key, { count: 1, resetAt: now + windowMs });
+      attempts.set(key, { count: 1, resetAt: now + windowMs });
       return next();
     }
     entry.count += 1;
@@ -79,7 +83,20 @@ function getSessionToken(req) {
 }
 
 function publicUser(user) {
-  return { id: user.id, name: user.name, email: user.email, phone: user.phone || '', role: user.role };
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone || '',
+    address: user.address || '',
+    addressHouseNumber: user.addressHouseNumber || '',
+    addressSubdistrict: user.addressSubdistrict || '',
+    addressDistrict: user.addressDistrict || '',
+    addressProvince: user.addressProvince || '',
+    addressPostalCode: user.addressPostalCode || '',
+    avatarUrl: user.avatarFilename ? `/api/users/${encodeURIComponent(user.id)}/avatar` : '',
+    role: user.role,
+  };
 }
 
 function loadUser(req, res, next) {
@@ -105,6 +122,22 @@ function requireAdmin(req, res, next) {
 
 function text(value, maximum = 500) {
   return typeof value === 'string' ? value.trim().slice(0, maximum) : '';
+}
+
+function getAddressFields(input) {
+  return {
+    address: text(input?.address, 300),
+    addressHouseNumber: text(input?.addressHouseNumber, 80),
+    addressSubdistrict: text(input?.addressSubdistrict, 100),
+    addressDistrict: text(input?.addressDistrict, 100),
+    addressProvince: text(input?.addressProvince, 100),
+    addressPostalCode: text(input?.addressPostalCode, 5),
+  };
+}
+
+function hasCompleteAddress(address) {
+  return Boolean(address.addressHouseNumber && address.addressSubdistrict && address.addressDistrict
+    && address.addressProvince && /^\d{5}$/.test(address.addressPostalCode));
 }
 
 function isEmail(value) {
@@ -153,6 +186,7 @@ function validateCat(input) {
 
 app.disable('x-powered-by');
 app.set('trust proxy', false);
+app.use('/api/auth/avatar', express.json({ limit: '1400kb' }));
 app.use(express.json({ limit: '32kb' }));
 app.use((req, res, next) => {
   res.set({
@@ -176,6 +210,119 @@ app.get('/api/public-config', (_req, res) => res.json({
   instagramUrl: getStore().siteSettings.instagramUrl || process.env.INSTAGRAM_URL || '',
   lineUrl: getStore().siteSettings.lineUrl || process.env.LINE_URL || '',
 }));
+
+function mailTransport() {
+  const host = text(process.env.SMTP_HOST, 255);
+  const port = Number(process.env.SMTP_PORT || 587);
+  const from = text(process.env.SMTP_FROM, 254);
+  if (!host || !from || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return {
+    from,
+    transporter: nodemailer.createTransport({
+      host,
+      port,
+      secure: process.env.SMTP_SECURE === 'true' || port === 465,
+      ...(process.env.SMTP_USER && process.env.SMTP_PASS
+        ? { auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } }
+        : {}),
+    }),
+  };
+}
+
+app.post('/api/auth/password-reset', rateLimit({ limit: 5, windowMs: 15 * 60 * 1000 }), async (req, res, next) => {
+  try {
+    const email = text(req.body?.email, 254).toLocaleLowerCase('en');
+    if (!isEmail(email)) return res.status(400).json({ error: 'กรุณากรอกอีเมลให้ถูกต้อง' });
+    const mail = mailTransport();
+    const localAddresses = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+    const localDevelopment = process.env.NODE_ENV === 'development'
+      && localAddresses.includes(req.socket.remoteAddress);
+    if (!mail && !localDevelopment) {
+      return res.status(503).json({ error: 'ระบบส่งอีเมลยังไม่พร้อม กรุณาติดต่อผู้ดูแลระบบ' });
+    }
+    const configuredBaseUrl = text(process.env.APP_BASE_URL, 2048);
+    let baseUrl;
+    if (configuredBaseUrl) {
+      try {
+        const parsedBaseUrl = new URL(configuredBaseUrl);
+        if (!['http:', 'https:'].includes(parsedBaseUrl.protocol) || parsedBaseUrl.username || parsedBaseUrl.password
+          || parsedBaseUrl.search || parsedBaseUrl.hash
+          || (process.env.NODE_ENV === 'production' && parsedBaseUrl.protocol !== 'https:')) {
+          return res.status(503).json({ error: 'URL ของเว็บไซต์สำหรับส่งลิงก์รีเซ็ตไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ' });
+        }
+        baseUrl = `${parsedBaseUrl.origin}${parsedBaseUrl.pathname.replace(/\/+$/, '')}`;
+      } catch {
+        return res.status(503).json({ error: 'URL ของเว็บไซต์สำหรับส่งลิงก์รีเซ็ตไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ' });
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ error: 'ยังไม่ได้ตั้งค่า APP_BASE_URL สำหรับส่งลิงก์รีเซ็ตอย่างปลอดภัย' });
+    } else {
+      baseUrl = `${req.protocol}://${req.get('host')}`;
+    }
+    const user = getStore().users.find((item) => item.email === email);
+    if (!user) return res.json({ message: 'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งลิงก์รีเซ็ตรหัสผ่านให้' });
+
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = hashSessionToken(token);
+    const store = getStore();
+    store.passwordResetTokens = store.passwordResetTokens.filter((item) => item.expiresAt > Date.now());
+    store.passwordResetTokens.push({
+      tokenHash,
+      userId: user.id,
+      expiresAt: Date.now() + 30 * 60 * 1000,
+    });
+    await persistStore();
+
+    const resetUrl = `${baseUrl}/?reset=${encodeURIComponent(token)}`;
+    if (mail) {
+      try {
+        await mail.transporter.sendMail({
+          from: mail.from,
+          to: user.email,
+          subject: 'รีเซ็ตรหัสผ่าน Meow Match',
+          text: `เปิดลิงก์นี้เพื่อเปลี่ยนรหัสผ่านภายใน 30 นาที:\n${resetUrl}\n\nหากคุณไม่ได้ร้องขอ ให้เพิกเฉยต่ออีเมลนี้`,
+          html: `<p>เปิดลิงก์นี้เพื่อเปลี่ยนรหัสผ่านภายใน 30 นาที:</p><p><a href="${resetUrl}">ตั้งรหัสผ่านใหม่</a></p><p>หากคุณไม่ได้ร้องขอ ให้เพิกเฉยต่ออีเมลนี้</p>`,
+        });
+      } catch (error) {
+        store.passwordResetTokens = store.passwordResetTokens.filter((item) => item.tokenHash !== tokenHash);
+        await persistStore();
+        return next(error);
+      }
+      return res.json({ message: 'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งลิงก์รีเซ็ตรหัสผ่านให้' });
+    }
+    return res.json({
+      message: 'โหมดพัฒนา: ใช้ลิงก์ด้านล่างภายใน 30 นาทีเพื่อรีเซ็ตรหัสผ่าน',
+      developmentResetUrl: resetUrl,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post('/api/auth/password-reset/complete', rateLimit({ limit: 10, windowMs: 15 * 60 * 1000 }), async (req, res, next) => {
+  try {
+    const token = req.body?.token;
+    const password = req.body?.password;
+    if (typeof token !== 'string' || token.length > 200 || typeof password !== 'string'
+      || password.length < 12 || password.length > 200) {
+      return res.status(400).json({ error: 'ลิงก์รีเซ็ตไม่ถูกต้อง หรือรหัสผ่านใหม่มีความยาวไม่ถูกต้อง' });
+    }
+    const store = getStore();
+    const tokenHash = hashSessionToken(token);
+    const reset = store.passwordResetTokens.find((item) => item.tokenHash === tokenHash && item.expiresAt > Date.now());
+    if (!reset) return res.status(400).json({ error: 'ลิงก์รีเซ็ตหมดอายุหรือถูกใช้ไปแล้ว กรุณาขอลิงก์ใหม่' });
+    const user = store.users.find((item) => item.id === reset.userId);
+    if (!user) return res.status(400).json({ error: 'บัญชีนี้ไม่สามารถรีเซ็ตรหัสผ่านได้ กรุณาติดต่อผู้ดูแลระบบ' });
+    user.passwordHash = await hashPassword(password);
+    store.passwordResetTokens = store.passwordResetTokens.filter((item) => item.userId !== user.id);
+    store.sessions = store.sessions.filter((item) => item.userId !== user.id);
+    await persistStore();
+    res.clearCookie(sessionCookie, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' });
+    return res.json({ message: 'เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่' });
+  } catch (error) {
+    return next(error);
+  }
+});
 
 app.post('/api/contact-messages', rateLimit({ limit: 5, windowMs: 15 * 60 * 1000 }), async (req, res, next) => {
   try {
@@ -225,6 +372,15 @@ app.get('/api/cats/:id', (req, res) => {
   return res.json(cat);
 });
 
+app.get('/api/cats/:id/updates', (req, res) => {
+  const cat = getStore().cats.find((item) => item.id === req.params.id);
+  if (!cat) return res.status(404).json({ error: 'ไม่พบข้อมูลแมวที่ระบุ' });
+  const updates = getStore().catUpdates
+    .filter((item) => item.catId === cat.id && item.status === 'เผยแพร่')
+    .map(({ id, catId, content, createdAt }) => ({ id, catId, content, createdAt }));
+  return res.json(updates);
+});
+
 app.post('/api/match', (req, res) => {
   const { time = '', safe = '', budget = '' } = req.body ?? {};
   const timeOptions = { 'วันละ 1 ชั่วโมง': 1, 'วันละ 2–4 ชั่วโมง': 2, 'วันละมากกว่า 4 ชั่วโมง': 3 };
@@ -265,6 +421,12 @@ app.post('/api/auth/register', rateLimit({ limit: 10, windowMs: 15 * 60 * 1000 }
     if (store.users.some((user) => user.email === email)) return res.status(409).json({ error: 'อีเมลนี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบ' });
     const user = {
       id: randomUUID(), name, email, phone,
+      address: '',
+      addressHouseNumber: '',
+      addressSubdistrict: '',
+      addressDistrict: '',
+      addressProvince: '',
+      addressPostalCode: '',
       passwordHash: await hashPassword(password),
       role: 'user', favoriteCatIds: [], createdAt: new Date().toISOString(),
     };
@@ -325,12 +487,101 @@ app.patch('/api/auth/me', requireUser, async (req, res, next) => {
   try {
     const name = text(req.body?.name, 80);
     const phone = text(req.body?.phone, 30);
+    const address = getAddressFields(req.body);
     if (name.length < 2) return res.status(400).json({ error: 'กรุณาระบุชื่ออย่างน้อย 2 ตัวอักษร' });
+    if (!hasCompleteAddress(address)) {
+      return res.status(400).json({ error: 'กรุณากรอกบ้านเลขที่ ตำบล/แขวง อำเภอ/เขต จังหวัด และรหัสไปรษณีย์ 5 หลักให้ครบ' });
+    }
     req.user.name = name;
     req.user.phone = phone;
+    Object.assign(req.user, address);
     await persistStore();
     return res.json({ user: publicUser(req.user) });
   } catch (error) {
+    return next(error);
+  }
+});
+
+app.post('/api/auth/avatar', requireUser, async (req, res, next) => {
+  try {
+    const value = req.body?.image;
+    const match = typeof value === 'string'
+      ? /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value)
+      : null;
+    if (!match) return res.status(400).json({ error: 'รองรับเฉพาะไฟล์รูป PNG, JPEG หรือ WebP' });
+    const image = Buffer.from(match[2], 'base64');
+    const mimeType = `image/${match[1]}`;
+    if (!image.length || image.length > 1024 * 1024) {
+      return res.status(413).json({ error: 'รูปโปรไฟล์ต้องมีขนาดไม่เกิน 1 MB' });
+    }
+    const validSignature = mimeType === 'image/png'
+      ? image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
+      : mimeType === 'image/jpeg'
+        ? image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff
+        : image.subarray(0, 4).toString('ascii') === 'RIFF'
+          && image.subarray(8, 12).toString('ascii') === 'WEBP';
+    if (!validSignature) return res.status(400).json({ error: 'ไฟล์รูปภาพไม่ถูกต้อง' });
+
+    const extension = match[1] === 'jpeg' ? 'jpg' : match[1];
+    const filename = `${req.user.id}-${randomUUID()}.${extension}`;
+    await mkdir(profileImageDirectory, { recursive: true });
+    await writeFile(path.join(profileImageDirectory, filename), image, { mode: 0o600, flag: 'wx' });
+    const previousFilename = req.user.avatarFilename;
+    const previousMimeType = req.user.avatarMimeType;
+    req.user.avatarFilename = filename;
+    req.user.avatarMimeType = mimeType;
+    try {
+      await persistStore();
+    } catch (error) {
+      req.user.avatarFilename = previousFilename;
+      req.user.avatarMimeType = previousMimeType;
+      await unlink(path.join(profileImageDirectory, filename)).catch((cleanupError) => {
+        if (cleanupError.code !== 'ENOENT') console.error('Could not remove incomplete profile image:', cleanupError);
+      });
+      throw error;
+    }
+    if (previousFilename) {
+      await unlink(path.join(profileImageDirectory, previousFilename)).catch((error) => {
+        if (error.code !== 'ENOENT') console.error('Could not remove previous profile image:', error);
+      });
+    }
+    return res.json({ user: publicUser(req.user) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.delete('/api/auth/avatar', requireUser, async (req, res, next) => {
+  try {
+    const filename = req.user.avatarFilename;
+    delete req.user.avatarFilename;
+    delete req.user.avatarMimeType;
+    await persistStore();
+    if (filename) {
+      await unlink(path.join(profileImageDirectory, filename)).catch((error) => {
+        if (error.code !== 'ENOENT') console.error('Could not remove profile image:', error);
+      });
+    }
+    return res.json({ user: publicUser(req.user) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/api/users/:userId/avatar', requireUser, async (req, res, next) => {
+  try {
+    if (req.user.id !== req.params.userId && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ดูรูปโปรไฟล์นี้' });
+    }
+    const user = getStore().users.find((item) => item.id === req.params.userId);
+    if (!user?.avatarFilename || !['image/png', 'image/jpeg', 'image/webp'].includes(user.avatarMimeType)) {
+      return res.status(404).json({ error: 'ไม่พบรูปโปรไฟล์' });
+    }
+    const image = await readFile(path.join(profileImageDirectory, path.basename(user.avatarFilename)));
+    res.set({ 'Content-Type': user.avatarMimeType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    return res.send(image);
+  } catch (error) {
+    if (error.code === 'ENOENT') return res.status(404).json({ error: 'ไม่พบรูปโปรไฟล์' });
     return next(error);
   }
 });
@@ -378,6 +629,43 @@ app.get('/api/adoptions/:requestId', requireUser, (req, res) => {
   return res.json(publicRequest);
 });
 
+app.get('/api/adoptions/:requestId/updates', requireUser, (req, res) => {
+  const request = getStore().adoptions.find((item) => item.requestId === req.params.requestId);
+  if (!request || (req.user.role !== 'admin' && request.userId !== req.user.id)) {
+    return res.status(404).json({ error: 'ไม่พบประวัติการรับเลี้ยงที่ระบุ' });
+  }
+  const updates = getStore().catUpdates
+    .filter((item) => item.requestId === request.requestId)
+    .map(({ userId, ...item }) => item);
+  return res.json(updates);
+});
+
+app.post('/api/adoptions/:requestId/updates', requireUser, rateLimit({ limit: 5, windowMs: 60 * 60 * 1000 }), async (req, res, next) => {
+  try {
+    const request = getStore().adoptions.find((item) => item.requestId === req.params.requestId);
+    if (!request || request.userId !== req.user.id || request.status !== 'อนุมัติ') {
+      return res.status(404).json({ error: 'ไม่พบรายการรับเลี้ยงที่สามารถส่งอัปเดตได้' });
+    }
+    const content = text(req.body?.content, 2000);
+    if (content.length < 5) return res.status(400).json({ error: 'กรุณาระบุข้อมูลอัปเดตอย่างน้อย 5 ตัวอักษร' });
+    const update = {
+      id: randomUUID(),
+      requestId: request.requestId,
+      catId: request.catId,
+      userId: req.user.id,
+      content,
+      status: 'รอตรวจสอบ',
+      createdAt: new Date().toISOString(),
+    };
+    getStore().catUpdates.unshift(update);
+    await persistStore();
+    const { userId, ...publicUpdate } = update;
+    return res.status(201).json(publicUpdate);
+  } catch (error) {
+    return next(error);
+  }
+});
+
 app.post('/api/adoptions', requireUser, async (req, res, next) => {
   try {
     const { catId } = req.body ?? {};
@@ -389,15 +677,23 @@ app.post('/api/adoptions', requireUser, async (req, res, next) => {
     const reason = text(req.body?.reason, 2000);
     const carePlan = text(req.body?.carePlan, 2000);
     const housing = text(req.body?.housing, 80);
-    if (name.length < 2 || phone.length < 8 || !isEmail(email) || reason.length < 5 || carePlan.length < 5 || !housing) {
-      return res.status(400).json({ error: 'กรุณากรอกข้อมูลให้ครบถ้วน และตรวจสอบอีเมลกับเบอร์ติดต่อ' });
+    const address = getAddressFields(req.body);
+    if (name.length < 2) return res.status(400).json({ error: 'กรุณากรอกชื่อผู้รับเลี้ยงอย่างน้อย 2 ตัวอักษร' });
+    if (phone.length < 8) return res.status(400).json({ error: 'กรุณากรอกเบอร์ติดต่อให้ครบอย่างน้อย 8 ตัว' });
+    if (!isEmail(email)) return res.status(400).json({ error: 'กรุณาตรวจสอบรูปแบบอีเมล' });
+    if (reason.length < 5) return res.status(400).json({ error: 'กรุณาระบุเหตุผลที่ต้องการรับเลี้ยงอย่างน้อย 5 ตัวอักษร' });
+    if (carePlan.length < 5) return res.status(400).json({ error: 'กรุณาระบุแนวทางการดูแลอย่างน้อย 5 ตัวอักษร' });
+    if (!housing) return res.status(400).json({ error: 'กรุณาเลือกประเภทที่อยู่อาศัย' });
+    if (!hasCompleteAddress(address)) {
+      return res.status(400).json({ error: 'กรุณากรอกบ้านเลขที่ ตำบล/แขวง อำเภอ/เขต จังหวัด และรหัสไปรษณีย์ 5 หลักให้ครบ' });
     }
     const request = {
       requestId: `REQ-${randomUUID().slice(0, 8).toUpperCase()}`,
       catId, catName: cat.name, userId: req.user.id,
-      name, phone, email, reason, carePlan, housing,
+      name, phone, email, ...address, reason, carePlan, housing,
       status: 'รอตรวจสอบ', createdAt: new Date().toISOString(),
     };
+    Object.assign(req.user, address);
     getStore().adoptions.unshift(request);
     await persistStore();
     const { userId, ...publicRequest } = request;
@@ -420,6 +716,8 @@ app.patch('/api/adoptions/:requestId', requireAdmin, async (req, res, next) => {
     }
     const previousStatus = request.status;
     request.status = status;
+    if (status === 'อนุมัติ') request.approvedAt = request.approvedAt || new Date().toISOString();
+    else delete request.approvedAt;
     if (cat && status === 'อนุมัติ') cat.status = 'รับเลี้ยงแล้ว';
     if (cat && previousStatus === 'อนุมัติ' && status !== 'อนุมัติ'
       && !store.adoptions.some((item) => item.catId === cat.id && item.status === 'อนุมัติ')) {
@@ -434,12 +732,14 @@ app.patch('/api/adoptions/:requestId', requireAdmin, async (req, res, next) => {
 });
 
 app.get('/api/admin/stats', requireAdmin, (_req, res) => {
-  const { cats, adoptions, users, contactMessages } = getStore();
+  const { cats, adoptions, users, contactMessages, catIntakes, catUpdates } = getStore();
   res.json({
     cats: cats.length,
     availableCats: cats.filter((cat) => cat.status === 'รอหาบ้าน').length,
     pendingAdoptions: adoptions.filter((item) => item.status === 'รอตรวจสอบ').length,
-    adoptions: adoptions.length,
+    successfulAdoptions: adoptions.filter((item) => item.status === 'อนุมัติ').length,
+    verifiedIntakes: catIntakes.length,
+    pendingCatUpdates: catUpdates.filter((item) => item.status === 'รอตรวจสอบ').length,
     openContactMessages: contactMessages.filter((item) => item.status !== 'เสร็จแล้ว').length,
     users: users.filter((user) => user.role === 'user').length,
   });
@@ -448,8 +748,78 @@ app.get('/api/admin/stats', requireAdmin, (_req, res) => {
 app.get('/api/admin/users', requireAdmin, (_req, res) => {
   const users = getStore().users
     .filter((user) => user.role === 'user')
-    .map(({ id, name, email, phone, createdAt }) => ({ id, name, email, phone, createdAt }));
+    .map((user) => ({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone || '',
+      ...getAddressFields(user),
+      createdAt: user.createdAt,
+    }));
   res.json(users);
+});
+
+app.get('/api/admin/intakes', requireAdmin, (_req, res) => {
+  const cats = new Map(getStore().cats.map((cat) => [cat.id, cat]));
+  res.json(getStore().catIntakes.map((intake) => ({
+    ...intake,
+    catName: cats.get(intake.catId)?.name || 'ไม่พบข้อมูลแมว',
+  })));
+});
+
+app.post('/api/admin/intakes', requireAdmin, async (req, res, next) => {
+  try {
+    const catId = text(req.body?.catId, 80);
+    const source = text(req.body?.source, 120);
+    const intakeDate = text(req.body?.intakeDate, 10);
+    const notes = text(req.body?.notes, 1000);
+    const cat = getStore().cats.find((item) => item.id === catId);
+    const parsedIntakeDate = /^\d{4}-\d{2}-\d{2}$/.test(intakeDate)
+      ? new Date(`${intakeDate}T00:00:00Z`)
+      : null;
+    if (!cat) return res.status(404).json({ error: 'ไม่พบข้อมูลแมวที่ระบุ' });
+    if (!source || !parsedIntakeDate || Number.isNaN(parsedIntakeDate.getTime())
+      || parsedIntakeDate.toISOString().slice(0, 10) !== intakeDate
+      || intakeDate > new Date().toISOString().slice(0, 10)) {
+      return res.status(400).json({ error: 'กรุณาระบุแหล่งที่มาและวันที่รับเข้าระบบให้ถูกต้อง' });
+    }
+    if (getStore().catIntakes.some((item) => item.catId === catId)) {
+      return res.status(409).json({ error: 'แมวตัวนี้มีบันทึกการรับเข้าระบบแล้ว' });
+    }
+    const intake = { id: randomUUID(), catId, source, intakeDate, notes, createdAt: new Date().toISOString() };
+    getStore().catIntakes.unshift(intake);
+    await persistStore();
+    return res.status(201).json({ ...intake, catName: cat.name });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/api/admin/cat-updates', requireAdmin, (_req, res) => {
+  const store = getStore();
+  const cats = new Map(store.cats.map((cat) => [cat.id, cat]));
+  const users = new Map(store.users.map((user) => [user.id, user]));
+  res.json(store.catUpdates.map((item) => ({
+    ...item,
+    catName: cats.get(item.catId)?.name || 'ไม่พบข้อมูลแมว',
+    adopterName: users.get(item.userId)?.name || 'ไม่พบผู้ใช้',
+  })));
+});
+
+app.patch('/api/admin/cat-updates/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const update = getStore().catUpdates.find((item) => item.id === req.params.id);
+    const status = text(req.body?.status, 40);
+    if (!update) return res.status(404).json({ error: 'ไม่พบอัปเดตที่ระบุ' });
+    if (!allowedUpdateStatuses.includes(status)) return res.status(400).json({ error: 'สถานะอัปเดตไม่ถูกต้อง' });
+    update.status = status;
+    update.reviewedAt = new Date().toISOString();
+    await persistStore();
+    const { userId, ...publicUpdate } = update;
+    return res.json(publicUpdate);
+  } catch (error) {
+    return next(error);
+  }
 });
 
 app.get('/api/admin/settings', requireAdmin, (_req, res) => {
@@ -528,6 +898,13 @@ app.patch('/api/admin/cats/:id', requireAdmin, async (req, res, next) => {
     }
     const { cat: updated, error } = validateCat(input);
     if (error) return res.status(400).json({ error });
+    const hasApprovedAdoption = getStore().adoptions.some((item) => item.catId === cat.id && item.status === 'อนุมัติ');
+    if (hasApprovedAdoption && updated.status !== 'รับเลี้ยงแล้ว') {
+      return res.status(409).json({ error: 'สถานะแมวที่รับเลี้ยงแล้วเปลี่ยนได้ผ่านการจัดการคำขอเท่านั้น' });
+    }
+    if (!hasApprovedAdoption && updated.status === 'รับเลี้ยงแล้ว') {
+      return res.status(409).json({ error: 'กรุณาอนุมัติคำขอรับเลี้ยงเพื่อบันทึกผู้รับเลี้ยงและประวัติให้ครบถ้วน' });
+    }
     Object.assign(cat, updated);
     await persistStore();
     return res.json(cat);

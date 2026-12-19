@@ -9,7 +9,17 @@ const scrypt = promisify(scryptCallback);
 const projectDirectory = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 const dataDirectory = path.resolve(process.env.DATA_DIR || path.join(projectDirectory, 'data'));
 const dataFile = path.join(dataDirectory, 'meow-match.json');
-const database = { cats: [], users: [], adoptions: [], sessions: [], contactMessages: [], siteSettings: {} };
+const database = {
+  cats: [],
+  users: [],
+  adoptions: [],
+  sessions: [],
+  contactMessages: [],
+  passwordResetTokens: [],
+  catIntakes: [],
+  catUpdates: [],
+  siteSettings: {},
+};
 let writeQueue = Promise.resolve();
 let sequence = 0;
 
@@ -17,7 +27,7 @@ export async function initializeStore() {
   await mkdir(dataDirectory, { recursive: true });
   try {
     const stored = JSON.parse(await readFile(dataFile, 'utf8'));
-    for (const table of ['cats', 'users', 'adoptions', 'sessions', 'contactMessages']) {
+    for (const table of ['cats', 'users', 'adoptions', 'sessions', 'contactMessages', 'passwordResetTokens', 'catIntakes', 'catUpdates']) {
       database[table] = Array.isArray(stored[table]) ? stored[table] : [];
     }
     database.siteSettings = stored.siteSettings && typeof stored.siteSettings === 'object' && !Array.isArray(stored.siteSettings)
