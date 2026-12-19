@@ -1,0 +1,529 @@
+.primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.formError {
+  color: #a53b2b;
+  background: #fff0ed;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.authCard {
+  max-width: 680px;
+}
+
+.authCard .fullLabel {
+  margin: 14px 0;
+}
+
+.authCard .formBody {
+  padding: 28px;
+}
+
+.authCard .formActions {
+  padding: 14px 28px;
+}
+
+.authCard .formBody small {
+  display: block;
+  margin-top: 5px;
+  color: #806f64;
+  font-weight: 400;
+}
+
+.authSwitch {
+  margin: 0;
+  padding: 14px;
+  text-align: center;
+}
+
+.authSwitch button,
+.userCard h3 button,
+.adminEditCat {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #ef7651;
+  font: inherit;
+  cursor: pointer;
+}
+
+.profileEdit {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.profileEdit label,
+.adminCatGrid label {
+  flex: 1 1 200px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.profileEdit input,
+.adminCatGrid input,
+.adminCatGrid select,
+.adminCatGrid textarea {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 6px;
+  border: 1px solid #e5ded5;
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: #fff;
+  font: inherit;
+}
+
+.adminCatGrid textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.adminCatEditor {
+  grid-column: 1 / -1;
+}
+
+.adminCatGrid .adminWideField {
+  flex-basis: 100%;
+}
+
+.adminCatEditor .formActions {
+  margin: 14px -16px -16px;
+}
+
+.adoptForm .formActions {
+  margin: 18px -20px -20px;
+}
+
+.adminContent section {
+  min-width: 0;
+  overflow: auto;
+}
+
+.adminRow.manageCat {
+  grid-template-columns: 1fr 1fr;
+}
+
+.adminRow.manageRequest {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.adminRow select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #e5ded5;
+  border-radius: 6px;
+  padding: 6px;
+  font: inherit;
+}
+
+.savedRow button {
+  border: 0;
+  background: none;
+  color: #d86543;
+  font: inherit;
+  cursor: pointer;
+}
+
+.adoptionStepsPage .stepsHero,
+.contactHero {
+  border-radius: 20px;
+  background: linear-gradient(120deg, #fff1e5, #f8e6e9);
+  padding: clamp(24px, 5vw, 54px);
+}
+
+.stepsHero h1,
+.contactHero h1 {
+  margin: 8px 0;
+  color: #5b3b2e;
+  font-size: clamp(30px, 4vw, 42px);
+}
+
+.stepsHero p,
+.contactHero p {
+  max-width: 720px;
+  margin-bottom: 0;
+  color: #756557;
+}
+
+.adoptionTimeline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 24px 0 42px;
+}
+
+.adoptionStep {
+  display: grid;
+  grid-template-columns: 42px 48px 1fr;
+  align-items: start;
+  gap: 12px;
+  min-height: 132px;
+  padding: 20px;
+  border: 1px solid #eee7dc;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.stepNumber,
+.stepIcon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fde6d7;
+  color: #d86543;
+  font-weight: 700;
+}
+
+.stepIcon {
+  background: #f5eff0;
+  font-size: 20px;
+}
+
+.adoptionStep h2,
+.preparationGrid h3 {
+  margin: 0 0 7px;
+  font-size: 18px;
+}
+
+.adoptionStep p,
+.preparationGrid p {
+  margin: 0;
+  color: #756557;
+  font-size: 14px;
+}
+
+.preparationSection {
+  margin: 34px 0;
+}
+
+.preparationGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.preparationGrid article,
+.storyboardSummary,
+.responsibleNotice,
+.contactFormCard,
+.faqCard {
+  border: 1px solid #eee7dc;
+  border-radius: 14px;
+  background: #fff;
+  padding: 20px;
+}
+
+.preparationGrid article > span {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 26px;
+}
+
+.responsibleNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  border-color: #f2d5a5;
+  background: #fff8eb;
+}
+
+.responsibleNotice > span {
+  font-size: 26px;
+}
+
+.responsibleNotice h2,
+.storyboardSummary h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
+
+.responsibleNotice p,
+.storyboardSummary p {
+  margin: 0;
+  color: #756557;
+}
+
+.storyboardSummary {
+  margin-top: 18px;
+  border-style: dashed;
+  background: #fffdf8;
+}
+
+.adoptionClosing,
+.contactClosing {
+  margin-top: 28px;
+  padding: 28px 20px;
+  border-radius: 16px;
+  background: #fff1e7;
+  text-align: center;
+}
+
+.adoptionClosing > p {
+  margin: 0 0 14px;
+  color: #5b3b2e;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.adoptionClosing > div {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.contactHero {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.contactHero > span {
+  font-size: 48px;
+}
+
+.contactChannels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.contactChannels article {
+  padding: 18px;
+  border: 1px solid #eee7dc;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.contactChannels article > span {
+  color: #ef7651;
+  font-size: 24px;
+}
+
+.contactChannels h2 {
+  margin: 5px 0;
+  font-size: 17px;
+}
+
+.contactChannels p,
+.contactChannels a {
+  margin: 0;
+  color: #756557;
+  overflow-wrap: anywhere;
+}
+
+.socialChannel > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.socialChannel a,
+.unconfiguredSocial {
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #f8f2ed;
+  text-decoration: none;
+}
+
+.unconfiguredSocial {
+  color: #9b8a7e;
+  font-size: 13px;
+}
+
+.contactLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+  align-items: start;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.contactFormCard h2,
+.faqCard h2 {
+  margin: 0 0 8px;
+}
+
+.contactFormCard > p {
+  color: #756557;
+}
+
+.contactFormCard .formGrid .contactWideField {
+  grid-column: 1 / -1;
+}
+
+.contactFormCard textarea {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  margin-top: 6px;
+  border: 1px solid #e5ded5;
+  border-radius: 7px;
+  padding: 10px;
+  font: inherit;
+  resize: vertical;
+}
+
+.contactFormCard .formGrid label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.contactFormCard .formGrid input,
+.contactFormCard .formGrid select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.faqCard details {
+  padding: 14px 0;
+  border-bottom: 1px solid #eee7dc;
+}
+
+.faqCard summary {
+  color: #5b3b2e;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.faqCard details p {
+  margin: 8px 0 0;
+  color: #756557;
+  font-size: 14px;
+}
+
+.contactClosing > span {
+  font-size: 28px;
+}
+
+.contactClosing p {
+  color: #5b3b2e;
+  font-weight: 600;
+}
+
+.successMessage {
+  color: #367447;
+  background: #eaf5e9;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.adminWideSection {
+  grid-column: 1 / -1;
+}
+
+.adminContactMessage {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #eee7dc;
+  border-radius: 10px;
+  background: #fffdf9;
+}
+
+.adminContactMessageHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.adminContactMessageHead small {
+  display: block;
+  margin: 4px 0 8px;
+  color: #756557;
+}
+
+.adminContactMessageHead select {
+  min-width: 135px;
+  padding: 7px;
+  border: 1px solid #e5ded5;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.adminContactMessage p {
+  margin-bottom: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cardImage button:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #d78364;
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .navActions .ghost {
+    display: inline-flex;
+  }
+
+  .contactLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .adoptionTimeline,
+  .preparationGrid,
+  .contactChannels {
+    grid-template-columns: 1fr;
+  }
+
+  .contactHero {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .contactHero > span {
+    font-size: 34px;
+  }
+
+  .adoptionStep {
+    grid-template-columns: 34px 38px 1fr;
+    gap: 8px;
+    padding: 14px;
+  }
+
+  .stepNumber,
+  .stepIcon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .adminContactMessageHead {
+    flex-direction: column;
+  }
+
+  .adminContactMessageHead select {
+    width: 100%;
+  }
+
+  .navActions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .navActions button {
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+
+  .authCard .formBody {
+    padding: 20px;
+  }
+}

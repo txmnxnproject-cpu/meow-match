@@ -1,0 +1,58 @@
+export const cats = [
+  {
+    id: 'M001', name: 'น้องส้ม', age: '1 ขวบ', ageGroup: 'ลูกแมว', sex: 'ผู้', type: 'ขี้เล่น',
+    status: 'รอหาบ้าน', area: 'เชียงใหม่',
+    image: 'https://images.unsplash.com/photo-1574158622682-e40e69881006?auto=format&fit=crop&w=700&q=85',
+    health: 'ฉีดวัคซีนพื้นฐานแล้ว', neutered: 'ทำหมันแล้ว', about: 'น่ารัก ขี้เล่น ชอบอุ้งเท้า ชอบอยู่กับคน',
+    timeNeed: 2, safeNeed: 2, budgetNeed: 2,
+  },
+  {
+    id: 'M002', name: 'เมลอน', age: '2 ปี', ageGroup: 'แมวโต', sex: 'เมีย', type: 'ขี้อ้อน',
+    status: 'รอหาบ้าน', area: 'กรุงเทพฯ',
+    image: 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?auto=format&fit=crop&w=700&q=85',
+    health: 'ตรวจสุขภาพเรียบร้อย', neutered: 'ทำหมันแล้ว', about: 'อ่อนโยน ขี้อ้อน ชอบนอนใกล้เจ้าของ',
+    timeNeed: 2, safeNeed: 2, budgetNeed: 2,
+  },
+  {
+    id: 'M003', name: 'อุ่นใจ', age: '8 เดือน', ageGroup: 'วัยรุ่น', sex: 'ผู้', type: 'สงบ',
+    status: 'รอหาบ้าน', area: 'ขอนแก่น',
+    image: 'https://images.unsplash.com/photo-1495360010541-f48722b34f7d?auto=format&fit=crop&w=700&q=85',
+    health: 'ฉีดวัคซีนครบถ้วน', neutered: 'ยังไม่ทำหมัน', about: 'สงบ ไม่ก้าวร้าว ชอบมุมเงียบ',
+    timeNeed: 1, safeNeed: 2, budgetNeed: 1,
+  },
+  {
+    id: 'M004', name: 'หมอก', age: '3 ปี', ageGroup: 'แมวโต', sex: 'ผู้', type: 'เป็นอิสระ',
+    status: 'รอหาบ้าน', area: 'ภูเก็ต',
+    image: 'https://images.unsplash.com/photo-1518791841217-8f162f1e1131?auto=format&fit=crop&w=700&q=85',
+    health: 'ตรวจสุขภาพเมื่อ 2 เดือนก่อน', neutered: 'ทำหมันแล้ว', about: 'รักอิสระ ฉลาด ชอบสำรวจพื้นที่',
+    timeNeed: 1, safeNeed: 3, budgetNeed: 2,
+  },
+  {
+    id: 'M005', name: 'มินนี่', age: '5 เดือน', ageGroup: 'ลูกแมว', sex: 'เมีย', type: 'ขี้เล่น',
+    status: 'กำลังพิจารณา', area: 'เชียงราย',
+    image: 'https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=700&q=85',
+    health: 'ฉีดวัคซีนครบถ้วน', neutered: 'ยังไม่ทำหมัน', about: 'ซุกซน ร่าเริง ชอบเล่นกับแมวตัวอื่น',
+    timeNeed: 3, safeNeed: 3, budgetNeed: 3,
+  },
+  {
+    id: 'M006', name: 'เจ้าดำ', age: '4 ปี', ageGroup: 'แมวโต', sex: 'ผู้', type: 'สงบ',
+    status: 'รอหาบ้าน', area: 'นครราชสีมา',
+    image: 'https://images.unsplash.com/photo-1491485880348-85d48a9e5312?auto=format&fit=crop&w=700&q=85',
+    health: 'ตรวจสุขภาพประจำทุก 6 เดือน', neutered: 'ทำหมันแล้ว', about: 'สงบ ขี้อ้อนเบา ๆ เหมาะกับบ้านเงียบ',
+    timeNeed: 1, safeNeed: 2, budgetNeed: 1,
+  },
+  {
+    id: 'M007', name: 'ไข่ตุ๋น', age: '1 ปี', ageGroup: 'วัยรุ่น', sex: 'เมีย', type: 'ขี้อ้อน',
+    status: 'รอหาบ้าน', area: 'กรุงเทพฯ',
+    image: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=700&q=85',
+    health: 'ตรวจสุขภาพเรียบร้อย', neutered: 'ทำหมันแล้ว', about: 'เป็นมิตร ชอบนั่งข้าง ๆ และเล่นของเล่น',
+    timeNeed: 2, safeNeed: 2, budgetNeed: 2,
+  },
+  {
+    id: 'M008', name: 'ถุงเงิน', age: '6 ปี', ageGroup: 'แมวโต', sex: 'ผู้', type: 'สงบ',
+    status: 'รอหาบ้าน', area: 'เชียงใหม่',
+    image: 'https://images.unsplash.com/photo-1513360371669-4adf3dd7dff8?auto=format&fit=crop&w=700&q=85',
+    health: 'สุขภาพแข็งแรง ตรวจสุขภาพล่าสุดแล้ว', neutered: 'ทำหมันแล้ว', about: 'ใจเย็น ชอบพักผ่อน เหมาะกับบ้านที่ไม่วุ่นวาย',
+    timeNeed: 1, safeNeed: 2, budgetNeed: 1,
+  },
+];
