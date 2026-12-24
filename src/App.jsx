@@ -34,6 +34,119 @@ function formatAddress(address) {
   return parts.length ? parts.join(' · ') : 'ยังไม่ได้ระบุ';
 }
 
+function formatThaiDate(value, emptyText = 'ยังไม่ระบุ') {
+  if (!value) return emptyText;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('th-TH', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function catCardNumber(cat) {
+  const id = String(cat?.id || '');
+  return id.startsWith('ML') ? id : `ML${id.replace(/^M/, '')}`;
+}
+
+function CatCardPage({ cat, setPage, canEdit, onSave }) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  if (!cat) return <div className="pageShell empty">ไม่พบข้อมูลบัตรประจำตัวแมว</div>;
+  const ownerName = cat.ownerNickname || 'ยังไม่มีผู้รับเลี้ยง';
+  const adoptionDate = cat.ownerNickname ? formatThaiDate(cat.adoptionDate) : 'ยังไม่มีผู้รับเลี้ยง';
+
+  function startEditing() {
+    setForm({
+      name: cat.name || '',
+      species: cat.species || 'แมว',
+      breed: cat.breed || '',
+      sex: cat.sex || 'ผู้',
+      birthDate: cat.birthDate || '',
+      color: cat.color || '',
+    });
+    setError('');
+    setSaved(false);
+    setEditing(true);
+  }
+
+  async function saveCard(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setSaved(false);
+    try {
+      await onSave(cat.id, form);
+      setEditing(false);
+      setSaved(true);
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="pageShell catCardPage">
+      <button className="back" onClick={() => setPage('profileCat')}>← กลับไปหน้าข้อมูลแมว</button>
+      <div className="catCardToolbar">
+        <div><h1>บัตรประจำตัวแมว</h1><p>Match Love · {cat.name}</p></div>
+        <div className="catCardToolbarActions">
+          {canEdit && <button className="outline" onClick={editing ? () => setEditing(false) : startEditing}>{editing ? 'ยกเลิกแก้ไข' : 'แก้ไขข้อมูลบัตร'}</button>}
+          <button className="primary" onClick={() => window.print()}>พิมพ์บัตร</button>
+        </div>
+      </div>
+      {editing && <form className="catCardEditor" onSubmit={saveCard}>
+        <h2>แก้ไขข้อมูลบนบัตร</h2>
+        <p>แก้ไขชื่อ ชนิด สายพันธุ์ เพศ วันที่เกิด และสี ข้อมูลผู้รับเลี้ยงจะอัปเดตจากคำขอที่แอดมินอนุมัติ</p>
+        <div className="formGrid">
+          <label>ชื่อแมว<input required maxLength={80} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} /></label>
+          <label>ชนิดสัตว์<input required maxLength={40} value={form.species} onChange={(event) => setForm((current) => ({ ...current, species: event.target.value }))} /></label>
+          <label>สายพันธุ์<input maxLength={80} value={form.breed} onChange={(event) => setForm((current) => ({ ...current, breed: event.target.value }))} /></label>
+          <label>เพศ<select value={form.sex} onChange={(event) => setForm((current) => ({ ...current, sex: event.target.value }))}><option>ผู้</option><option>เมีย</option></select></label>
+          <label>วันที่เกิด<input type="date" max={new Date().toISOString().slice(0, 10)} value={form.birthDate} onChange={(event) => setForm((current) => ({ ...current, birthDate: event.target.value }))} /></label>
+          <label>สี<input maxLength={80} value={form.color} onChange={(event) => setForm((current) => ({ ...current, color: event.target.value }))} /></label>
+        </div>
+        {error && <p className="formError" role="alert">{error}</p>}
+        <button className="primary" disabled={saving}>{saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูลบัตร'}</button>
+      </form>}
+      {saved && <p className="successMessage" role="status">บันทึกข้อมูลบัตรเรียบร้อยแล้ว</p>}
+      <article className="petIdentityCard" aria-label={`บัตรประจำตัวแมว ${cat.name}`}>
+        <header className="petCardHeader">
+          <div className="petCardBrand">
+            <span className="petCardHouse">⌂</span>
+            <div><b>Match Love</b><small>Meow Match</small></div>
+          </div>
+          <div className="petCardTitle"><strong>บัตรประจำตัวแมว</strong><span>โครงการหาบ้านให้สัตว์เลี้ยง</span></div>
+        </header>
+        <div className="petCardBody">
+          <div className="petCardPhoto"><img src={cat.image} alt={cat.name} /></div>
+          <div className="petCardDetails">
+            <div className="petCardId"><span>เลขประจำตัวแมว</span><strong>{catCardNumber(cat)}</strong></div>
+            <dl>
+              <div><dt>ชื่อแมว</dt><dd>{cat.name || 'ยังไม่ระบุ'}</dd></div>
+              <div><dt>ชนิดสัตว์</dt><dd>{cat.species || 'แมว'}</dd></div>
+              <div><dt>สายพันธุ์</dt><dd>{cat.breed || 'ยังไม่ระบุ'}</dd></div>
+              <div><dt>เพศ</dt><dd>{cat.sex || 'ยังไม่ระบุ'}</dd></div>
+              <div><dt>วันที่เกิด</dt><dd>{formatThaiDate(cat.birthDate)}</dd></div>
+              <div><dt>สี</dt><dd>{cat.color || 'ยังไม่ระบุ'}</dd></div>
+            </dl>
+          </div>
+        </div>
+        <footer className="petCardFooter">
+          <div><span>ผู้รับเลี้ยง</span><strong>{ownerName}</strong></div>
+          <div><span>วันที่รับเลี้ยง</span><strong>{adoptionDate}</strong></div>
+        </footer>
+      </article>
+      {!canEdit && <p className="catCardEditHint">หากต้องการแก้ไขข้อมูลบนบัตร กรุณาให้ผู้ดูแลระบบดำเนินการ</p>}
+    </div>
+  );
+}
+
 function HomePage({ cats, setPage, setCat, saved, toggleSave, setSearch }) {
   const featured = cats.filter((cat) => cat.status === 'รอหาบ้าน').slice(0, 4);
   const [query, setQuery] = useState('');
@@ -157,7 +270,7 @@ function CatsPage({ cats, setPage, setCat, saved, toggleSave, initialSearch }) {
   );
 }
 
-function CatProfilePage({ cat, setPage, saved, toggleSave }) {
+function CatProfilePage({ cat, setPage, saved, toggleSave, onAdoption }) {
   const [image, setImage] = useState(cat?.image);
   const [updates, setUpdates] = useState([]);
   const [updateError, setUpdateError] = useState('');
@@ -191,8 +304,11 @@ function CatProfilePage({ cat, setPage, saved, toggleSave }) {
           {updateError && <p className="formError" role="alert">{updateError}</p>}
           <section><h3>ความต้องการในการดูแล</h3><p>เหมาะกับบ้านที่จัดพื้นที่ปลอดภัย และมีเวลาเล่นร่วมกับแมวอย่างสม่ำเสมอ</p></section>
           <div className="profileActions">
-            <button className="primary" onClick={() => setPage('questionnaire')}>จับคู่กับฉัน</button>
+            <button className="primary" disabled={cat.status !== 'รอหาบ้าน'} onClick={() => onAdoption(cat)}>
+              {cat.status === 'รอหาบ้าน' ? 'ยื่นคำขอรับเลี้ยง' : cat.status === 'รับเลี้ยงแล้ว' ? 'แมวตัวนี้มีผู้รับเลี้ยงแล้ว' : 'แมวกำลังอยู่ระหว่างพิจารณา'}
+            </button>
             <button className="outline" onClick={() => toggleSave(cat)}>{saved.includes(cat.id) ? '♥ บันทึกแล้ว' : '♡ บันทึกเป็นแมวโปรด'}</button>
+            <button className="outline" onClick={() => setPage('catCard')}>ดูบัตรประจำตัวแมว</button>
           </div>
         </div>
       </div>
@@ -363,7 +479,7 @@ function AdoptionPage({ cat, user, answers, setPage, onSubmit }) {
   );
 }
 
-function ProfilePage({ cats, user, setPage, saved, toggleSave, onSaveProfile, onUploadAvatar, onRemoveAvatar }) {
+function ProfilePage({ cats, user, setPage, setCat, saved, toggleSave, onSaveProfile, onUploadAvatar, onRemoveAvatar }) {
   const [requests, setRequests] = useState([]);
   const [updatesByRequest, setUpdatesByRequest] = useState({});
   const [updateDrafts, setUpdateDrafts] = useState({});
@@ -486,6 +602,7 @@ function ProfilePage({ cats, user, setPage, saved, toggleSave, onSaveProfile, on
             const requestedCat = cats.find((cat) => cat.id === request.catId);
             return <article className="adoptionHistoryCard" key={request.requestId}>
               <div className="requestRow"><img src={requestedCat?.image || ''} alt={request.catName} /><div><b>{request.catName}</b><small>รหัสแมว {request.catId} · {request.requestId}</small><small>{new Date(request.createdAt).toLocaleDateString('th-TH')}</small></div><span className="orange">{request.status}</span></div>
+              {request.status === 'อนุมัติ' && requestedCat && <button className="outline smallProfileCardButton" onClick={() => { setCat(requestedCat); setPage('catCard'); }}>ดูบัตรประจำตัวแมว</button>}
               {request.status === 'อนุมัติ' && <div className="adoptionUpdates">
                 {(updatesByRequest[request.requestId] || []).map((update) => <p key={update.id}><b>{update.status}</b> · {update.content}</p>)}
                 <form onSubmit={(event) => submitUpdate(event, request.requestId)}><label>ส่งอัปเดตความเป็นอยู่ของ {request.catName}<textarea required minLength={5} maxLength={2000} value={updateDrafts[request.requestId] || ''} onChange={(event) => setUpdateDrafts((current) => ({ ...current, [request.requestId]: event.target.value }))} /></label><small>แอดมินจะตรวจสอบก่อนเผยแพร่ โดยไม่แสดงชื่อหรือข้อมูลติดต่อของคุณ</small><button className="primary small">ส่งอัปเดต</button></form>
@@ -512,6 +629,7 @@ function AdminPage({ cats, setCats, onSessionExpired }) {
   const [editingCatId, setEditingCatId] = useState('');
   const emptyCat = {
     name: '', age: '', ageGroup: 'แมวโต', sex: 'ผู้', type: 'ขี้เล่น', status: 'รอหาบ้าน',
+    species: 'แมว', breed: '', birthDate: '', color: '',
     area: '', image: '', health: '', neutered: 'ยังไม่ทำหมัน', about: '',
     timeNeed: 2, safeNeed: 2, budgetNeed: 2,
   };
@@ -558,6 +676,7 @@ function AdminPage({ cats, setCats, onSessionExpired }) {
     try {
       const updatedCat = await updateCatStatus(catId, status);
       setCats((current) => current.map((cat) => cat.id === updatedCat.id ? updatedCat : cat));
+      setAdoptions(await getAdoptions());
       setError('');
     } catch (requestError) {
       setError(requestError.message);
@@ -659,13 +778,34 @@ function AdminPage({ cats, setCats, onSessionExpired }) {
         {error && <p role="alert">{error}</p>}
         <div className="adminContent">
           <section><h3>ภาพรวมสถานะแมว</h3><div className="bars" aria-label="จำนวนแมวแยกตามสถานะ">{catStatuses.map((item) => <div key={item.status}><span style={{ height: `${Math.max(4, item.count / maxStatusCount * 100)}%` }} /><small>{item.status}</small><b>{item.count}</b></div>)}</div></section>
-          <section ref={requestSection}><h3>คำขอรับเลี้ยงและผู้สมัคร (ข้อมูลส่วนตัวเห็นเฉพาะแอดมิน)</h3>{adoptions.length ? adoptions.map((item) => <article className="adminAdoptionRecord" key={item.requestId}><div><b>{item.catName} · รหัสแมว {item.catId}</b><small>{item.requestId} · {new Date(item.createdAt).toLocaleDateString('th-TH')}</small><p>{item.name} · {item.email} · {item.phone}</p><small>ที่อยู่: {formatAddress(item)}</small>{item.status === 'อนุมัติ' && <small>รับเลี้ยงสำเร็จ{item.approvedAt ? ` · ${new Date(item.approvedAt).toLocaleDateString('th-TH')}` : ''}</small>}</div><select aria-label={`สถานะคำขอ ${item.requestId}`} value={item.status} onChange={(event) => changeAdoptionStatus(item.requestId, event.target.value)}><option>รอตรวจสอบ</option><option>อนุมัติ</option><option>ปฏิเสธ</option></select></article>) : <div className="emptyBox">ยังไม่มีคำขอรับเลี้ยง</div>}</section>
-          <section ref={catSection}><h3>จัดการแมว</h3>{cats.map((item) => <div className="adminRow manageCat" key={item.id}><button className="adminEditCat" onClick={() => editCat(item)}>{item.name} · {item.id}</button><select aria-label={`สถานะแมว ${item.name}`} value={item.status} onChange={(event) => changeCatStatus(item.id, event.target.value)}><option>รอหาบ้าน</option><option>กำลังพิจารณา</option><option disabled={!adoptions.some((request) => request.catId === item.id && request.status === 'อนุมัติ')}>รับเลี้ยงแล้ว</option></select></div>)}</section>
+          <section ref={requestSection}><h3>คำขอรับเลี้ยงและผู้สมัคร (ข้อมูลส่วนตัวเห็นเฉพาะแอดมิน)</h3>{adoptions.length ? adoptions.map((item) => <article className="adminAdoptionRecord" key={item.requestId}>
+            <div><b>{item.catName} · รหัสแมว {item.catId}</b><small>{item.requestId} · {new Date(item.createdAt).toLocaleDateString('th-TH')}</small><p>{item.name} · {item.email} · {item.phone}</p><small>ที่อยู่: {formatAddress(item)}</small>{item.status === 'อนุมัติ' && <small>รับเลี้ยงสำเร็จ{item.approvedAt ? ` · ${new Date(item.approvedAt).toLocaleDateString('th-TH')}` : ''}</small>}</div>
+            <div className="adminAdoptionActions">
+              {item.status === 'รอตรวจสอบ' && <><button type="button" className="primary small" onClick={() => changeAdoptionStatus(item.requestId, 'อนุมัติ')}>อนุมัติรับเลี้ยง</button><button type="button" className="outline" onClick={() => changeAdoptionStatus(item.requestId, 'ปฏิเสธ')}>ปฏิเสธ</button></>}
+              {item.status === 'อนุมัติ' && <><span className="adoptionApprovedBadge">อนุมัติแล้ว</span><button type="button" className="outline" onClick={() => changeAdoptionStatus(item.requestId, 'ปฏิเสธ')}>ยกเลิกการอนุมัติ</button></>}
+              {item.status === 'ปฏิเสธ' && <><span className="adoptionRejectedBadge">ปฏิเสธแล้ว</span><button type="button" className="primary small" onClick={() => changeAdoptionStatus(item.requestId, 'อนุมัติ')}>อนุมัติรับเลี้ยง</button></>}
+            </div>
+          </article>) : <div className="emptyBox">ยังไม่มีคำขอรับเลี้ยง</div>}</section>
+          <section ref={catSection}><h3>จัดการแมว</h3>{cats.map((item) => {
+            const hasApprovedAdoption = adoptions.some((request) => request.catId === item.id && request.status === 'อนุมัติ');
+            const hasPendingAdoption = adoptions.some((request) => request.catId === item.id && request.status === 'รอตรวจสอบ');
+            const canMarkAdopted = hasApprovedAdoption || hasPendingAdoption;
+            return <div className="adminRow manageCat" key={item.id}>
+              <button className="adminEditCat" onClick={() => editCat(item)}>{item.name} · {item.id}</button>
+              <select aria-label={`สถานะแมว ${item.name}`} value={item.status} onChange={(event) => changeCatStatus(item.id, event.target.value)}><option>รอหาบ้าน</option><option>กำลังพิจารณา</option><option disabled={!canMarkAdopted}>รับเลี้ยงแล้ว</option></select>
+              {canMarkAdopted && item.status !== 'รับเลี้ยงแล้ว' && <button type="button" className="primary small" onClick={() => changeCatStatus(item.id, 'รับเลี้ยงแล้ว')}>{hasPendingAdoption ? 'อนุมัติและรับเลี้ยงแล้ว' : 'ยืนยันรับเลี้ยงแล้ว'}</button>}
+              {item.status === 'รับเลี้ยงแล้ว' && <span className="adoptionApprovedBadge">รับเลี้ยงแล้ว</span>}
+            </div>;
+          })}</section>
           <section className="adminCatEditor"><h3>{editingCatId ? `แก้ไขข้อมูล ${catForm.name}` : 'เพิ่มแมวใหม่'}</h3>
             <form onSubmit={saveCat}>
               <div className="formGrid adminCatGrid">
                 <label>ชื่อ<input required maxLength={80} value={catForm.name} onChange={(event) => setCatForm((current) => ({ ...current, name: event.target.value }))} /></label>
                 <label>อายุ<input required value={catForm.age} onChange={(event) => setCatForm((current) => ({ ...current, age: event.target.value }))} /></label>
+                <label>ชนิดสัตว์<input required maxLength={40} value={catForm.species || 'แมว'} onChange={(event) => setCatForm((current) => ({ ...current, species: event.target.value }))} /></label>
+                <label>สายพันธุ์<input maxLength={80} value={catForm.breed || ''} onChange={(event) => setCatForm((current) => ({ ...current, breed: event.target.value }))} /></label>
+                <label>วันที่เกิด<input type="date" max={new Date().toISOString().slice(0, 10)} value={catForm.birthDate || ''} onChange={(event) => setCatForm((current) => ({ ...current, birthDate: event.target.value }))} /></label>
+                <label>สี<input maxLength={80} value={catForm.color || ''} onChange={(event) => setCatForm((current) => ({ ...current, color: event.target.value }))} /></label>
                 <label>กลุ่มอายุ<select value={catForm.ageGroup} onChange={(event) => setCatForm((current) => ({ ...current, ageGroup: event.target.value }))}><option>ลูกแมว</option><option>วัยรุ่น</option><option>แมวโต</option></select></label>
                 <label>เพศ<select value={catForm.sex} onChange={(event) => setCatForm((current) => ({ ...current, sex: event.target.value }))}><option>ผู้</option><option>เมีย</option></select></label>
                 <label>นิสัย<input required value={catForm.type} onChange={(event) => setCatForm((current) => ({ ...current, type: event.target.value }))} /></label>
@@ -817,6 +957,12 @@ export default function App() {
     setUser(result.user);
   }
 
+  async function saveCatCard(catId, details) {
+    const updatedCat = await updateCat(catId, details);
+    setCats((current) => current.map((item) => item.id === catId ? { ...item, ...updatedCat } : item));
+    setCat((current) => current?.id === catId ? { ...current, ...updatedCat } : current);
+  }
+
   async function sendPasswordReset(email) {
     return requestPasswordReset(email);
   }
@@ -845,7 +991,10 @@ export default function App() {
         content = <CatsPage cats={cats} setPage={setPage} setCat={setCat} saved={saved} toggleSave={toggleSave} initialSearch={search} />;
         break;
       case 'profileCat':
-        content = <CatProfilePage cat={cat} setPage={setPage} saved={saved} toggleSave={toggleSave} />;
+        content = <CatProfilePage cat={cat} setPage={setPage} saved={saved} toggleSave={toggleSave} onAdoption={startAdoption} />;
+        break;
+      case 'catCard':
+        content = <CatCardPage cat={cat} setPage={setPage} canEdit={user?.role === 'admin'} onSave={saveCatCard} />;
         break;
       case 'questionnaire':
         content = <QuestionnairePage setPage={setPage} setAnswers={setAnswers} user={user} />;
@@ -860,7 +1009,7 @@ export default function App() {
         break;
       case 'profile':
         content = user
-          ? <ProfilePage cats={cats} user={user} setPage={setPage} saved={saved} toggleSave={toggleSave} onSaveProfile={saveUserProfile} onUploadAvatar={saveUserAvatar} onRemoveAvatar={deleteUserAvatar} />
+          ? <ProfilePage cats={cats} user={user} setPage={setPage} setCat={setCat} saved={saved} toggleSave={toggleSave} onSaveProfile={saveUserProfile} onUploadAvatar={saveUserAvatar} onRemoveAvatar={deleteUserAvatar} />
           : <AuthPage mode="login" setPage={setPage} onSubmit={authenticateUser} onRequestPasswordReset={sendPasswordReset} onCompletePasswordReset={saveNewPassword} resetToken={resetToken} />;
         break;
       case 'admin':

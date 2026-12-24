@@ -558,6 +558,352 @@
   font-weight: 700;
 }
 
+.smallProfileCardButton {
+  height: 38px;
+  margin: 8px 12px 12px 70px;
+}
+
+.adminAdoptionActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 250px;
+}
+
+.adoptionApprovedBadge,
+.adoptionRejectedBadge {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.adoptionApprovedBadge {
+  background: #dff1df;
+  color: #4f8d60;
+}
+
+.adoptionRejectedBadge {
+  background: #f1eeee;
+  color: #8a7770;
+}
+
+.catCardPage {
+  max-width: 1080px;
+}
+
+.catCardToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.catCardToolbar h1,
+.catCardToolbar p {
+  margin: 0;
+}
+
+.catCardToolbar p {
+  color: #806f64;
+  margin-top: 3px;
+}
+
+.catCardToolbarActions {
+  display: flex;
+  gap: 8px;
+}
+
+.catCardEditor {
+  margin: 0 0 18px;
+  padding: 20px;
+  border: 1px solid #eee7dc;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.catCardEditor h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.catCardEditor > p {
+  margin: 6px 0 14px;
+  color: #806f64;
+}
+
+.catCardEditor .formGrid {
+  margin-bottom: 14px;
+}
+
+.catCardEditor label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.catCardEditor input,
+.catCardEditor select {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid #e5ded5;
+  border-radius: 7px;
+  background: white;
+  font: inherit;
+}
+
+.catCardEditHint {
+  color: #806f64;
+}
+
+.petIdentityCard {
+  width: 100%;
+  min-height: 620px;
+  border: 2px solid #dfb7a2;
+  border-radius: 28px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 92% 76%, #f7d6df 0 8%, transparent 8.5%),
+    linear-gradient(145deg, #fffaf6 0%, #fff5ee 100%);
+  box-shadow: 0 18px 45px rgba(111, 75, 58, 0.12);
+  color: #5a4034;
+}
+
+.petCardHeader {
+  min-height: 110px;
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  align-items: center;
+  padding: 18px 32px;
+  border-bottom: 1px solid #efcbb7;
+}
+
+.petCardBrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.petCardHouse {
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #a77b67;
+  border-radius: 22px;
+  color: #ef7651;
+  font-size: 44px;
+  line-height: 1;
+}
+
+.petCardBrand b,
+.petCardBrand small {
+  display: block;
+}
+
+.petCardBrand b {
+  color: #7a5141;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.petCardBrand small {
+  color: #ef7651;
+  font-size: 13px;
+  margin-top: 7px;
+}
+
+.petCardTitle {
+  border-left: 2px solid #b98e7a;
+  padding-left: 28px;
+}
+
+.petCardTitle strong,
+.petCardTitle span {
+  display: block;
+}
+
+.petCardTitle strong {
+  font-size: 32px;
+}
+
+.petCardTitle span {
+  color: #8a6d60;
+  margin-top: 4px;
+}
+
+.petCardBody {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  gap: 24px;
+  padding: 28px 32px 22px;
+}
+
+.petCardPhoto {
+  min-height: 390px;
+  border: 10px solid #fff;
+  border-radius: 24px;
+  box-shadow: 0 8px 20px rgba(111, 75, 58, 0.16);
+  overflow: hidden;
+  background: #f1dfd5;
+}
+
+.petCardPhoto img {
+  width: 100%;
+  height: 390px;
+  display: block;
+  object-fit: cover;
+}
+
+.petCardDetails {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.petCardId {
+  display: grid;
+  grid-template-columns: 155px 1fr;
+  align-items: center;
+  min-height: 62px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: #fde3dc;
+  padding: 8px 16px;
+}
+
+.petCardId span {
+  font-size: 13px;
+}
+
+.petCardId strong {
+  border-left: 2px solid #ef7651;
+  padding-left: 16px;
+  font-size: 24px;
+  color: #704938;
+}
+
+.petCardDetails dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 5px;
+}
+
+.petCardDetails dl div {
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: 125px 1fr;
+  align-items: center;
+  border-bottom: 1px solid #eedfd7;
+}
+
+.petCardDetails dt {
+  color: #967966;
+  font-size: 14px;
+}
+
+.petCardDetails dd {
+  margin: 0;
+  border-left: 2px solid #ef7651;
+  padding-left: 14px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.petCardFooter {
+  min-height: 92px;
+  margin: 0 32px 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  border: 2px solid #efcbb7;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 10px 22px;
+}
+
+.petCardFooter div {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: center;
+  min-height: 52px;
+  padding: 0 18px;
+}
+
+.petCardFooter div + div {
+  border-left: 2px solid #ef7651;
+}
+
+.petCardFooter span {
+  color: #967966;
+  font-size: 13px;
+}
+
+.petCardFooter strong {
+  color: #704938;
+  font-size: 20px;
+  margin-top: 3px;
+}
+
+@media (max-width: 760px) {
+  .catCardToolbar {
+    align-items: flex-start;
+    gap: 12px;
+    flex-direction: column;
+  }
+
+  .petCardHeader,
+  .petCardBody,
+  .petCardFooter {
+    grid-template-columns: 1fr;
+  }
+
+  .petCardHeader {
+    gap: 12px;
+  }
+
+  .petCardTitle {
+    border-left: 0;
+    border-top: 1px solid #efcbb7;
+    padding: 12px 0 0;
+  }
+
+  .petCardPhoto,
+  .petCardPhoto img {
+    min-height: 280px;
+    height: 280px;
+  }
+
+  .petCardFooter div + div {
+    border-left: 0;
+    border-top: 1px solid #efcbb7;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .petIdentityCard,
+  .petIdentityCard * {
+    visibility: visible;
+  }
+
+  .petIdentityCard {
+    position: fixed;
+    inset: 12mm;
+    width: calc(100% - 24mm);
+    min-height: calc(100% - 24mm);
+    box-shadow: none;
+  }
+}
+
 .adoptionUpdates .primary {
   justify-self: start;
 }

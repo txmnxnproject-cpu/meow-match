@@ -29,6 +29,7 @@ const contactStatuses = ['ใหม่', 'กำลังดำเนินก�
 const editableCatFields = [
   'name', 'age', 'ageGroup', 'sex', 'type', 'status', 'area', 'image',
   'health', 'neutered', 'about', 'timeNeed', 'safeNeed', 'budgetNeed',
+  'species', 'breed', 'birthDate', 'color',
 ];
 
 function rateLimit({ limit, windowMs }) {
@@ -169,6 +170,10 @@ function validateCat(input) {
     timeNeed: Number(input.timeNeed),
     safeNeed: Number(input.safeNeed),
     budgetNeed: Number(input.budgetNeed),
+    species: text(input.species || 'แมว', 40),
+    breed: text(input.breed, 80),
+    birthDate: text(input.birthDate, 10),
+    color: text(input.color, 80),
   };
   if (!cat.name || !cat.age || !['ลูกแมว', 'วัยรุ่น', 'แมวโต'].includes(cat.ageGroup) || !['ผู้', 'เมีย'].includes(cat.sex)
     || !cat.type || !cat.area || !cat.image || !cat.health || !cat.neutered || !cat.about) {
@@ -235,7 +240,7 @@ app.post('/api/auth/password-reset', rateLimit({ limit: 5, windowMs: 15 * 60 * 1
     if (!isEmail(email)) return res.status(400).json({ error: 'กรุณากรอกอีเมลให้ถูกต้อง' });
     const mail = mailTransport();
     const localAddresses = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
-    const localDevelopment = process.env.NODE_ENV === 'development'
+    const localDevelopment = process.env.NODE_ENV !== 'production'
       && localAddresses.includes(req.socket.remoteAddress);
     if (!mail && !localDevelopment) {
       return res.status(503).json({ error: 'ระบบส่งอีเมลยังไม่พร้อม กรุณาติดต่อผู้ดูแลระบบ' });
@@ -363,13 +368,25 @@ app.get('/api/cats', (req, res) => {
     && (!area || cat.area === area)
     && (!status || cat.status === status)
   ));
-  res.json(filteredCats);
+  res.json(filteredCats.map((cat) => {
+    const approved = getStore().adoptions.find((item) => item.catId === cat.id && item.status === 'อนุมัติ');
+    return {
+      ...cat,
+      ownerNickname: approved?.name || '',
+      adoptionDate: approved?.approvedAt || '',
+    };
+  }));
 });
 
 app.get('/api/cats/:id', (req, res) => {
   const cat = getStore().cats.find((item) => item.id === req.params.id);
   if (!cat) return res.status(404).json({ error: 'ไม่พบข้อมูลแมวที่ระบุ' });
-  return res.json(cat);
+  const approved = getStore().adoptions.find((item) => item.catId === cat.id && item.status === 'อนุมัติ');
+  return res.json({
+    ...cat,
+    ownerNickname: approved?.name || '',
+    adoptionDate: approved?.approvedAt || '',
+  });
 });
 
 app.get('/api/cats/:id/updates', (req, res) => {
@@ -879,8 +896,13 @@ app.post('/api/admin/cats', requireAdmin, async (req, res, next) => {
   try {
     const { cat, error } = validateCat(req.body ?? {});
     if (error) return res.status(400).json({ error });
-    cat.id = `M${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`;
-    getStore().cats.unshift(cat);
+    const store = getStore();
+    const highestNumericId = store.cats.reduce((highest, item) => {
+      const match = /^ML(\d+)$/.exec(item.id);
+      return match ? Math.max(highest, Number(match[1])) : highest;
+    }, 0);
+    cat.id = `ML${String(highestNumericId + 1).padStart(3, '0')}`;
+    store.cats.unshift(cat);
     await persistStore();
     return res.status(201).json(cat);
   } catch (error) {
@@ -898,12 +920,18 @@ app.patch('/api/admin/cats/:id', requireAdmin, async (req, res, next) => {
     }
     const { cat: updated, error } = validateCat(input);
     if (error) return res.status(400).json({ error });
-    const hasApprovedAdoption = getStore().adoptions.some((item) => item.catId === cat.id && item.status === 'อนุมัติ');
+    const store = getStore();
+    const hasApprovedAdoption = store.adoptions.some((item) => item.catId === cat.id && item.status === 'อนุมัติ');
+    const pendingAdoption = store.adoptions.find((item) => item.catId === cat.id && item.status === 'รอตรวจสอบ');
+    if (updated.status === 'รับเลี้ยงแล้ว' && !hasApprovedAdoption) {
+      if (!pendingAdoption) {
+        return res.status(409).json({ error: 'กรุณาอนุมัติคำขอรับเลี้ยงเพื่อบันทึกผู้รับเลี้ยงและประวัติให้ครบถ้วน' });
+      }
+      pendingAdoption.status = 'อนุมัติ';
+      pendingAdoption.approvedAt = pendingAdoption.approvedAt || new Date().toISOString();
+    }
     if (hasApprovedAdoption && updated.status !== 'รับเลี้ยงแล้ว') {
       return res.status(409).json({ error: 'สถานะแมวที่รับเลี้ยงแล้วเปลี่ยนได้ผ่านการจัดการคำขอเท่านั้น' });
-    }
-    if (!hasApprovedAdoption && updated.status === 'รับเลี้ยงแล้ว') {
-      return res.status(409).json({ error: 'กรุณาอนุมัติคำขอรับเลี้ยงเพื่อบันทึกผู้รับเลี้ยงและประวัติให้ครบถ้วน' });
     }
     Object.assign(cat, updated);
     await persistStore();
@@ -916,6 +944,7 @@ app.patch('/api/admin/cats/:id', requireAdmin, async (req, res, next) => {
 app.use('/api', (_req, res) => res.status(404).json({ error: 'ไม่พบ API ที่เรียกใช้' }));
 app.use(express.static(path.join(projectDirectory, 'dist'), { index: false, maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0 }));
 app.get(/.*/, (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
   res.sendFile('index.html', { root: path.join(projectDirectory, 'dist') }, (error) => {
     if (error && !res.headersSent) next(error);
   });

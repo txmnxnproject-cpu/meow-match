@@ -175,10 +175,23 @@ test('account privacy, password recovery readiness, and verified adoption lifecy
   assert.equal(nonAdminStats.status, 403);
 
   const catsResponse = await request('/api/cats');
+  assert.deepEqual(catsResponse.data.map((item) => item.id), [
+    'ML001', 'ML002', 'ML003', 'ML004', 'ML005', 'ML006', 'ML007', 'ML008',
+  ]);
   const cat = catsResponse.data.find((item) => item.status === 'รอหาบ้าน');
   const intakeCat = catsResponse.data.find((item) => item.status === 'รอหาบ้าน' && item.id !== cat?.id);
   assert.ok(cat);
   assert.ok(intakeCat);
+  const catCardDetails = await request(`/api/admin/cats/${cat.id}`, {
+    method: 'PATCH',
+    cookie: adminLogin.cookie,
+    body: { name: cat.name, species: 'แมว', breed: 'แมวไทยผสม', birthDate: '2025-01-02', color: 'สามสี' },
+  });
+  assert.equal(catCardDetails.status, 200);
+  assert.equal(catCardDetails.data.birthDate, '2025-01-02');
+  const savedCatCardDetails = await request(`/api/cats/${cat.id}`);
+  assert.equal(savedCatCardDetails.data.breed, 'แมวไทยผสม');
+  assert.equal(savedCatCardDetails.data.color, 'สามสี');
   const adoptionDetails = {
     catId: cat.id,
     name: 'ผู้รับเลี้ยงทดสอบ',
@@ -215,6 +228,14 @@ test('account privacy, password recovery readiness, and verified adoption lifecy
     body: { content: 'ยังไม่ควรส่งก่อนอนุมัติ' },
   });
   assert.equal(prematureUpdate.status, 404);
+
+  const directAdoptionStatus = await request(`/api/admin/cats/${cat.id}`, {
+    method: 'PATCH',
+    cookie: adminLogin.cookie,
+    body: { status: 'รับเลี้ยงแล้ว' },
+  });
+  assert.equal(directAdoptionStatus.status, 200);
+  assert.equal(directAdoptionStatus.data.status, 'รับเลี้ยงแล้ว');
 
   const approved = await request(`/api/adoptions/${adoption.data.requestId}`, {
     method: 'PATCH',

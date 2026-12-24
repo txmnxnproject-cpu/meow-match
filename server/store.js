@@ -39,6 +39,23 @@ export async function initializeStore() {
     database.cats = structuredClone(seedCats);
     await persistStore();
   }
+
+  const catIdMap = new Map();
+  database.cats = database.cats.map((cat) => {
+    if (typeof cat.id !== 'string' || !cat.id.startsWith('M') || cat.id.startsWith('ML')) return cat;
+    const migratedId = `ML${cat.id.slice(1)}`;
+    catIdMap.set(cat.id, migratedId);
+    return { ...cat, id: migratedId };
+  });
+  if (catIdMap.size) {
+    for (const user of database.users) {
+      user.favoriteCatIds = (user.favoriteCatIds || []).map((id) => catIdMap.get(id) || id);
+    }
+    for (const item of [...database.adoptions, ...database.catIntakes, ...database.catUpdates]) {
+      if (catIdMap.has(item.catId)) item.catId = catIdMap.get(item.catId);
+    }
+    await persistStore();
+  }
 }
 
 export function getStore() {
